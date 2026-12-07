@@ -1,6 +1,6 @@
 {
   "name": "pi-mypi-extension",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Read-only Pi extension and skill inventory, fingerprinting, and feature comparisons.",
   "type": "module",
   "private": true,
@@ -10,7 +10,7 @@
     "type": "git",
     "url": "https://github.com/vcsoc/mypi-extension.git"
   },
-  "files": ["index.ts", "core.mjs", "about.mjs", "README.md", "CHANGELOG.md"],
+  "files": ["index.ts", "core.mjs", "about.mjs", "resource-details.mjs", "README.md", "CHANGELOG.md"],
   "pi": {
     "extensions": ["./index.ts"]
   },

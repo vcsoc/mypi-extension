@@ -65,7 +65,7 @@ class ConfigTable {
 
 class ComparisonTable {
   private offset = 0;
-  constructor(private readonly theme: Theme, private readonly comparison: Comparison, private readonly keys: any, private readonly redraw: () => void, private readonly done: (exit: ComparisonExit) => void) {}
+  constructor(private readonly theme: Theme, private readonly comparison: Comparison, private readonly keys: any, private readonly redraw: () => void, private readonly done: (exit: ComparisonExit) => void, private readonly selectedPath?: string) {}
   handleInput(data: string) {
     if (this.keys.matches(data, "tui.select.cancel")) return this.done("back");
     if (this.keys.matches(data, "tui.select.confirm")) return this.done("close");
@@ -85,6 +85,7 @@ class ComparisonTable {
       : { ...this.comparison, features: visible }) as Comparison;
     const lines = this.comparison.columns.length ? formatComparisonTable(view, {
       includeRecommendation: !paged,
+      selectedPath: this.selectedPath,
       hideSelection: paged,
       maxWidth: width,
       headerStyle: (text: string, index: number) => this.comparison.totals[index]?.best ? this.theme.fg("success", text) : text,
@@ -123,7 +124,12 @@ export default function configExtension(pi: ExtensionAPI) {
       try { query = parseConfigArgs(args); }
       catch (error) { ctx.ui.notify(error instanceof Error ? error.message : String(error), "error"); return; }
       try {
-        const report = await scanConfig(ctx.cwd, getAgentDir());
+        const discovered = [
+          ...pi.getCommands().filter((command) => command.source === "extension" || command.source === "skill")
+            .map((command) => ({ kind: command.source, info: command.sourceInfo })),
+          ...pi.getAllTools().map((tool) => ({ kind: "extension", info: tool.sourceInfo })),
+        ];
+        const report = await scanConfig(ctx.cwd, getAgentDir(), discovered);
         const displayReport = !query.name && query.kind ? { ...report, rows: report.rows.filter((row) => row.kind === query.kind) } : report;
         const comparison = query.name ? buildFeatureComparison(report, query.name, query.kind) : null;
         const output = query.exportType ? exportReport(ctx, displayReport, query.exportType as "md" | "html", comparison) : null;
@@ -147,7 +153,7 @@ export default function configExtension(pi: ExtensionAPI) {
                 continue;
               }
               const currentComparison = selectedComparison;
-              const exit = await ctx.ui.custom<ComparisonExit>((tui: any, theme: Theme, keys: any, done: (value: ComparisonExit) => void) => new ComparisonTable(theme, currentComparison, keys, () => tui.requestRender(), done));
+              const exit = await ctx.ui.custom<ComparisonExit>((tui: any, theme: Theme, keys: any, done: (value: ComparisonExit) => void) => new ComparisonTable(theme, currentComparison, keys, () => tui.requestRender(), done, selection?.path));
               if (exit === "back") continue;
               ctx.ui.notify(`/mypi ${selection.name}: ${currentComparison.columns.length} matching resource${currentComparison.columns.length === 1 ? "" : "s"} compared.`, "info");
               break;

@@ -23,6 +23,8 @@ bundle the larger `vcsoc/mypi` configuration repository or any private settings.
 
 ## Usage
 
+In `/mypi`, highlight an extension or skill and press Enter. Its details show the version, author, local path, declared repository, and Pi's configured install/update source when available. Missing metadata is labeled rather than guessed. Managed resources reported by Pi's command and tool registries also appear in the inventory.
+
 Run `/mypi about` to see MyPi's declared author, version, source repository, local installation and entry-point paths, and Pi's actual install/update source. The upstream repository and configured package source can differ (for example, when installed from a fork).
 
 ```text

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { containsPath, detailLines, resourceDetails } from "./resource-details.mjs";
 
 const HASH_LENGTH = 12;
 const HASH_EXCLUDES = new Set([".git", "node_modules", "__pycache__", "dist", "coverage"]);
@@ -214,9 +215,34 @@ function buildRows(kind, project, global) {
   return rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name) || (a.action === "keep" ? -1 : 1) || a.path.localeCompare(b.path));
 }
 
-export async function scanConfig(projectRoot, globalRoot) {
+export async function scanConfig(projectRoot, globalRoot, discovered = []) {
   const [projectExtensions, globalExtensions, projectSkills, globalSkills] = await Promise.all([scanExtensions(projectRoot, "project"), scanExtensions(globalRoot, "global"), scanSkills(projectRoot, "project"), scanSkills(globalRoot, "global", true)]);
-  const rows = [...buildRows("extension", projectExtensions, globalExtensions), ...buildRows("skill", projectSkills, globalSkills)];
+  const resources = [...projectExtensions, ...globalExtensions, ...projectSkills, ...globalSkills];
+  for (const { kind, info } of discovered) {
+    if (!info?.path || !["user", "project"].includes(info.scope)) continue;
+    const scope = info.scope === "user" ? "global" : "project";
+    const existing = resources.find((item) => item.kind === kind && item.scope === scope && containsPath(item.source, info.path));
+    if (existing) { existing.sourceInfo ??= info; continue; }
+    if (info.origin !== "package" || !info.baseDir || !containsPath(info.baseDir, info.path)) continue;
+    const root = kind === "skill" ? dirname(info.path) : info.baseDir;
+    const item = await entry(kind, basename(root), root, scope, "package");
+    if (!item.present) {
+      if (kind !== "extension") continue;
+      item.evidence = await evidence(kind, root);
+      item.hash = await digestTree(root);
+    }
+    item.sourceInfo = info;
+    resources.push(item);
+  }
+  const rows = ["extension", "skill"].flatMap((kind) => {
+    const items = resources.filter((item) => item.kind === kind);
+    return buildRows(kind, items.filter((item) => item.scope === "project"), items.filter((item) => item.scope === "global"));
+  });
+  const byPath = new Map(resources.map((item) => [`${item.kind}:${item.scope}:${item.source}`, item.sourceInfo]));
+  await Promise.all(rows.map(async (row) => {
+    row.details = await resourceDetails(row.kind, row.path, row.version === "—" ? null : row.version, byPath.get(`${row.kind}:${row.scope}:${row.path}`));
+    row.version = row.details.version === "Not declared" ? "—" : row.details.version;
+  }));
   return { generatedAt: Date.now(), projectRoot: resolve(projectRoot), globalRoot: resolve(globalRoot), rows };
 }
 
@@ -388,7 +414,10 @@ export function formatComparisonTable(comparison, options = {}) {
     ? ["Paths:", ...pathEntries.flatMap((entry) => wrapText(`  ${entry}`, Number(options.maxWidth)))]
     : [`Paths: ${pathEntries.join("  ")}`];
   const best = options.includeRecommendation === false ? null : bestComparisonColumn(comparison);
-  return [`Feature comparison: ${comparison.name}`, "", ...table, "", ...paths, ...(best ? ["", `Best instance to use: ${best.name} (${best.scope})`] : [])].join("\n");
+  const columns = options.selectedPath ? comparison.columns.filter((column) => column.path === options.selectedPath) : comparison.columns;
+  const details = columns.flatMap((column) => column.row.details ? [`${comparisonColumnLabel(column)} details:`, ...detailLines(column.row.details), ""] : []);
+  const detailsLines = options.maxWidth ? details.flatMap((line) => wrapText(line, options.maxWidth)) : details;
+  return [`Feature comparison: ${comparison.name}`, "", ...detailsLines, ...table, "", ...paths, ...(best ? ["", `Best instance to use: ${best.name} (${best.scope})`] : [])].join("\n");
 }
 export const formatFeatureComparisonTable = formatComparisonTable;
 
