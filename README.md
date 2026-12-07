@@ -23,6 +23,8 @@ bundle the larger `vcsoc/mypi` configuration repository or any private settings.
 
 ## Usage
 
+Run `/mypi about` to see MyPi's declared author, version, source repository, local installation and entry-point paths, and Pi's actual install/update source. The upstream repository and configured package source can differ (for example, when installed from a fork).
+
 ```text
 /mypi
 /mypi extensions

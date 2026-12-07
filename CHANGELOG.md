@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.0]
+
+- Add `/mypi about` with author, version, upstream repository, local installation paths, and the package source Pi uses for updates.
+
 ## [1.0.1] - 2026-12-07
 
 ### Fixed

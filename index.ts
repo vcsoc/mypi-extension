@@ -1,5 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { formatAbout } from "./about.mjs";
+
+const entryPoint = fileURLToPath(import.meta.url);
+const manifest = JSON.parse(fs.readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
@@ -105,8 +110,15 @@ function exportReport(ctx: any, report: Report, type: "md" | "html", comparison:
 export default function configExtension(pi: ExtensionAPI) {
   pi.registerCommand("mypi", {
     description: "Compare project extensions/skills with the Pi harness, or compare one named resource feature by feature.",
-    getArgumentCompletions: (prefix) => ["extensions", "skills", "all", "--md", "--html"].filter((x) => x.startsWith(prefix.trim().toLowerCase())).map((value) => ({ value, label: value })),
+    getArgumentCompletions: (prefix) => ["about", "extensions", "skills", "all", "--md", "--html"].filter((x) => x.startsWith(prefix.trim().toLowerCase())).map((value) => ({ value, label: value })),
     handler: async (args, ctx) => {
+      if (args.trim().toLowerCase() === "about") {
+        const sourceInfo = pi.getCommands().find((command) => command.source === "extension" && command.sourceInfo.path === entryPoint)?.sourceInfo;
+        const content = formatAbout(manifest, sourceInfo, entryPoint);
+        if (ctx.mode === "print") console.log(content);
+        else pi.sendMessage({ customType: "mypi-about", content, display: true }, { triggerTurn: false });
+        return;
+      }
       let query: ReturnType<typeof parseConfigArgs>;
       try { query = parseConfigArgs(args); }
       catch (error) { ctx.ui.notify(error instanceof Error ? error.message : String(error), "error"); return; }
